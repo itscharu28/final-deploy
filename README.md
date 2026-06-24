@@ -1,10 +1,11 @@
 # SoundMatter — AI Inventory Scanner
 
-Mouser Electronics invoice scanner with AI categorization.
+AI-powered PDF invoice scanner & inventory management system supporting Mouser Electronics, DigiKey, and JLCPCB invoices.
 
 ## Quick Setup
 
 ### Backend
+
 ```bash
 cd backend
 pip install -r requirements.txt
@@ -14,7 +15,11 @@ uvicorn main:app --reload --port 8000
 ```
 
 **System dependencies for OCR (image PDFs):**
+
 ```bash
+# Windows
+# Download from: https://github.com/UB-Mannheim/tesseract/wiki
+
 # Ubuntu/Debian
 sudo apt install tesseract-ocr poppler-utils
 
@@ -23,6 +28,7 @@ brew install tesseract poppler
 ```
 
 ### Frontend
+
 ```bash
 cd frontend
 npm install
@@ -30,6 +36,7 @@ npm start
 ```
 
 ### Database
+
 Run `database/schema.sql` in your Supabase SQL Editor.
 
 ---
@@ -43,7 +50,10 @@ Run `database/schema.sql` in your Supabase SQL Editor.
 | AI category wrong (Solder → Resistors) | Rule-based classifier runs **first**, zero-shot AI only for ambiguous items |
 | Duplicate pages (OKScanner) | Page deduplication by text fingerprint |
 | No Tariff field | Tariff/HTS code extracted from PDF and stored in `stock_batches.tariff` |
-| Project branding | SoundMatter logo + favicon throughout |
+| JLCPCB dedup broken | Fixed — uses vendor + description as dedup key when no part number |
+| DigiKey negative qty_pending | Fixed — `max(0, ordered - shipped)` applied |
+| Race condition in stock update | Fixed — atomic RPC with manual fallback |
+| Hardcoded distributor "Mouser" | Fixed — actual vendor name saved per invoice |
 
 ## PDF Scanner — how it works
 
@@ -56,7 +66,7 @@ pdfplumber (text PDF?)
     │ no  → PyMuPDF + pytesseract OCR (30-60s for image PDFs)
     │
     ▼
-AI category classification
+AI category classification (rule-based, instant)
     │
     ▼
 Match against Products table
@@ -67,9 +77,10 @@ Preview → Add to Stock
 
 ## Tech Stack
 
-- **Backend**: FastAPI + Python
-- **PDF**: pdfplumber (text) + PyMuPDF + pytesseract (image/OCR)
-- **AI**: HuggingFace zero-shot classification + rule-based fallback
-- **NL Query**: LangChain + flan-t5-base (or OpenAI if key set)
+- **Backend**: FastAPI + Python 3.11
+- **PDF Parsing**: pdfplumber (text PDFs) + PyMuPDF + pytesseract (scanned/image PDFs)
+- **AI Classification**: Rule-based classifier (instant, no model download required)
+- **NL Query**: Built-in rule-based stock query engine
 - **Database**: Supabase (PostgreSQL)
-- **Frontend**: React
+- **Frontend**: React + React Router
+- **Auth**: JWT (server-side verified)
